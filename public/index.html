@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Node CRUD</title>
+</head>
+<body>
+
+<script>
+const token = localStorage.getItem("token");
+
+if (!token) {
+  window.location.href = "login.html";
+}
+</script>
+
+<h2>User Form</h2>
+<button onclick="logout()">Logout</button>
+
+<input type="text" id="name" placeholder="Name">
+<input type="email" id="email" placeholder="Email">
+<input type="number" id="age" placeholder="Age">
+<input type="file" id="image">
+
+<button onclick="saveUser()">Save</button>
+
+<h2>User Table</h2>
+
+<table border="1">
+  <thead>
+    <tr>
+      <th>Name</th>
+      <th>Email</th>
+      <th>Age</th>
+      <th>Image</th>
+      <th>Action</th>
+    </tr>
+  </thead>
+  <tbody id="userTable"></tbody>
+</table>
+
+<script>
+const API = "http://localhost:5000/api/users";
+let editId = null;
+async function apiFetch(url, options = {}) {
+  return fetch(url, {
+    ...options,
+    headers: {
+      Authorization: token,
+      ...options.headers
+    }
+  });
+}
+async function getUsers() {
+  const res = await apiFetch(API);
+  const data = await res.json();
+
+  let rows = "";
+  data.forEach(user => {
+    rows += `
+      <tr>
+        <td>${user.name}</td>
+        <td>${user.email}</td>
+        <td>${user.age || ""}</td>
+        <td>
+          ${user.image 
+            ? `<img src="http://localhost:5000/uploads/${user.image}" width="50">`
+            : "No Image"}
+        </td>
+        <td>
+          <button onclick='editUser(${JSON.stringify(user)})'>Edit</button>
+          <button onclick="deleteUser('${user._id}')">Delete</button>
+        </td>
+      </tr>
+    `;
+  });
+
+  document.getElementById("userTable").innerHTML = rows;
+}
+// 🔹 EDIT
+function editUser(user) {
+  document.getElementById("name").value = user.name;
+  document.getElementById("email").value = user.email;
+  document.getElementById("age").value = user.age;
+
+  editId = user._id;
+}
+async function saveUser() {
+  const formData = new FormData();
+
+  formData.append("name", document.getElementById("name").value);
+  formData.append("email", document.getElementById("email").value);
+  formData.append("age", document.getElementById("age").value);
+
+  const file = document.getElementById("image").files[0];
+  if (file) {
+    formData.append("image", file);
+  }
+
+  if (editId) {
+    await apiFetch(`${API}/${editId}`, {
+      method: "PUT",
+      body: formData
+    });
+    editId = null;
+  } else {
+    await apiFetch(API, {
+      method: "POST",
+      body: formData
+    });
+  }
+  document.getElementById("name").value = "";
+  document.getElementById("email").value = "";
+  document.getElementById("age").value = "";
+  document.getElementById("image").value = "";
+
+  getUsers();
+}
+async function deleteUser(id) {
+  await apiFetch(`${API}/${id}`, {
+    method: "DELETE"
+  });
+
+  getUsers();
+}
+function logout() {
+  localStorage.removeItem("token");
+  window.location.href = "login.html";
+}
+getUsers();
+</script>
+
+</body>
+</html>
